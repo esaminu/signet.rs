@@ -3,6 +3,7 @@ mod bitcoin_transaction;
 mod bitcoin_transaction_builder;
 mod constants;
 mod encoding;
+pub mod psbt;
 pub mod types;
 pub mod utils;
 

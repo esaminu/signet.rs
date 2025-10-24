@@ -108,6 +108,31 @@ impl BitcoinTransaction {
         buffer
     }
 
+    /// Create a PSBT (Partially Signed Bitcoin Transaction) from this unsigned transaction.
+    ///
+    /// This creates a minimal PSBT structure according to BIP-174 with the unsigned
+    /// transaction and empty metadata for each input and output.
+    ///
+    /// # Example
+    ///
+    /// ```rust
+    /// use signet_rs::bitcoin::{BitcoinTransaction, types::*};
+    /// use signet_rs::{TransactionBuilder, TxBuilder, BITCOIN};
+    ///
+    /// let tx = TransactionBuilder::new::<BITCOIN>()
+    ///     .version(Version::Two)
+    ///     .inputs(vec![/* ... */])
+    ///     .outputs(vec![/* ... */])
+    ///     .lock_time(LockTime::from_height(0).unwrap())
+    ///     .build();
+    ///
+    /// let psbt = tx.to_psbt();
+    /// let psbt_hex = psbt.to_hex().unwrap();
+    /// ```
+    pub fn to_psbt(&self) -> crate::bitcoin::psbt::Psbt {
+        crate::bitcoin::psbt::Psbt::from_unsigned_tx(self.clone())
+    }
+
     /// Encode a legacy transaction into a vector of bytes
     pub fn build_for_signing_legacy(&self, sighash_type: EcdsaSighashType) -> Vec<u8> {
         let mut buffer = Vec::new();
