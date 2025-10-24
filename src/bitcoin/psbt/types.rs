@@ -77,6 +77,87 @@ impl Psbt {
             outputs: alloc::vec![Output::default(); tx.output.len()],
         }
     }
+
+    pub fn update_input_with_witness_utxo(
+        &mut self,
+        input_index: usize,
+        script_pubkey: Vec<u8>,
+        value: u64,
+    ) -> Result<(), &'static str> {
+        if input_index >= self.inputs.len() {
+            return Err("Input index out of bounds");
+        }
+
+        let mut utxo_bytes = Vec::new();
+        utxo_bytes.extend_from_slice(&value.to_le_bytes());
+
+        use crate::bitcoin::encoding::{utils::VarInt, Encodable};
+        VarInt(script_pubkey.len() as u64)
+            .encode(&mut utxo_bytes)
+            .map_err(|_| "Failed to encode script length")?;
+        utxo_bytes.extend_from_slice(&script_pubkey);
+
+        self.inputs[input_index].witness_utxo = Some(utxo_bytes);
+        Ok(())
+    }
+
+    pub fn update_input_with_non_witness_utxo(
+        &mut self,
+        input_index: usize,
+        prev_tx: BitcoinTransaction,
+    ) -> Result<(), &'static str> {
+        if input_index >= self.inputs.len() {
+            return Err("Input index out of bounds");
+        }
+
+        self.inputs[input_index].non_witness_utxo = Some(prev_tx);
+        Ok(())
+    }
+
+    pub fn update_input_with_sighash_type(
+        &mut self,
+        input_index: usize,
+        sighash_type: u32,
+    ) -> Result<(), &'static str> {
+        if input_index >= self.inputs.len() {
+            return Err("Input index out of bounds");
+        }
+
+        self.inputs[input_index].sighash_type = Some(sighash_type);
+        Ok(())
+    }
+
+    pub fn update_input_with_bip32_derivation(
+        &mut self,
+        input_index: usize,
+        pubkey: Vec<u8>,
+        derivation: Vec<u8>,
+    ) -> Result<(), &'static str> {
+        if input_index >= self.inputs.len() {
+            return Err("Input index out of bounds");
+        }
+
+        self.inputs[input_index]
+            .bip32_derivation
+            .push((pubkey, derivation));
+        Ok(())
+    }
+
+    pub fn update_output_with_bip32_derivation(
+        &mut self,
+        output_index: usize,
+        pubkey: Vec<u8>,
+        derivation: Vec<u8>,
+    ) -> Result<(), &'static str> {
+        if output_index >= self.outputs.len() {
+            return Err("Output index out of bounds");
+        }
+
+        self.outputs[output_index]
+            .bip32_derivation
+            .push((pubkey, derivation));
+        Ok(())
+    }
 }
 
 #[cfg(test)]

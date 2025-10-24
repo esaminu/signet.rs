@@ -121,18 +121,24 @@ impl Psbt {
             },
         )?;
 
-        // Serialize xpubs
-        for (key, value) in &self.xpub {
+        // Serialize xpubs (sorted by key for canonical ordering)
+        let mut xpub = self.xpub.clone();
+        xpub.sort_by(|a, b| a.0.cmp(&b.0));
+        for (key, value) in &xpub {
             serialize_key_value(buf, 0x01, key, value)?;
         }
 
-        // Serialize proprietary fields
-        for (key, value) in &self.proprietary {
+        // Serialize proprietary fields (sorted by key for canonical ordering)
+        let mut proprietary = self.proprietary.clone();
+        proprietary.sort_by(|a, b| a.0.cmp(&b.0));
+        for (key, value) in &proprietary {
             serialize_key_value(buf, 0xfc, key, value)?;
         }
 
-        // Serialize unknown fields
-        for (key, value) in &self.unknown {
+        // Serialize unknown fields (sorted by key for canonical ordering)
+        let mut unknown = self.unknown.clone();
+        unknown.sort_by(|a, b| a.0.cmp(&b.0));
+        for (key, value) in &unknown {
             buf.write_all(key)?;
             buf.write_all(value)?;
         }
@@ -157,8 +163,10 @@ fn serialize_input(input: &Input, buf: &mut Vec<u8>) -> Result<(), PsbtSerialize
         serialize_key_value(buf, PSBT_IN_WITNESS_UTXO, &[], utxo)?;
     }
 
-    // Partial signatures
-    for (key, value) in &input.partial_sigs {
+    // Partial signatures (sorted by key for canonical ordering)
+    let mut partial_sigs = input.partial_sigs.clone();
+    partial_sigs.sort_by(|a, b| a.0.cmp(&b.0));
+    for (key, value) in &partial_sigs {
         serialize_key_value(buf, PSBT_IN_PARTIAL_SIG, key, value)?;
     }
 
@@ -177,8 +185,10 @@ fn serialize_input(input: &Input, buf: &mut Vec<u8>) -> Result<(), PsbtSerialize
         serialize_key_value(buf, PSBT_IN_WITNESS_SCRIPT, &[], script)?;
     }
 
-    // BIP32 derivation
-    for (key, value) in &input.bip32_derivation {
+    // BIP32 derivation (sorted by key for canonical ordering)
+    let mut bip32_derivation = input.bip32_derivation.clone();
+    bip32_derivation.sort_by(|a, b| a.0.cmp(&b.0));
+    for (key, value) in &bip32_derivation {
         serialize_key_value(buf, PSBT_IN_BIP32_DERIVATION, key, value)?;
     }
 
@@ -198,13 +208,17 @@ fn serialize_input(input: &Input, buf: &mut Vec<u8>) -> Result<(), PsbtSerialize
         serialize_key_value(buf, PSBT_IN_FINAL_SCRIPTWITNESS, &[], &witness_buf)?;
     }
 
-    // Proprietary fields
-    for (key, value) in &input.proprietary {
+    // Proprietary fields (sorted by key for canonical ordering)
+    let mut proprietary = input.proprietary.clone();
+    proprietary.sort_by(|a, b| a.0.cmp(&b.0));
+    for (key, value) in &proprietary {
         serialize_key_value(buf, 0xfc, key, value)?;
     }
 
-    // Unknown fields
-    for (key, value) in &input.unknown {
+    // Unknown fields (sorted by key for canonical ordering)
+    let mut unknown = input.unknown.clone();
+    unknown.sort_by(|a, b| a.0.cmp(&b.0));
+    for (key, value) in &unknown {
         buf.write_all(key)?;
         buf.write_all(value)?;
     }
@@ -226,18 +240,24 @@ fn serialize_output(output: &Output, buf: &mut Vec<u8>) -> Result<(), PsbtSerial
         serialize_key_value(buf, PSBT_OUT_WITNESS_SCRIPT, &[], script)?;
     }
 
-    // BIP32 derivation
-    for (key, value) in &output.bip32_derivation {
+    // BIP32 derivation (sorted by key for canonical ordering)
+    let mut bip32_derivation = output.bip32_derivation.clone();
+    bip32_derivation.sort_by(|a, b| a.0.cmp(&b.0));
+    for (key, value) in &bip32_derivation {
         serialize_key_value(buf, PSBT_OUT_BIP32_DERIVATION, key, value)?;
     }
 
-    // Proprietary fields
-    for (key, value) in &output.proprietary {
+    // Proprietary fields (sorted by key for canonical ordering)
+    let mut proprietary = output.proprietary.clone();
+    proprietary.sort_by(|a, b| a.0.cmp(&b.0));
+    for (key, value) in &proprietary {
         serialize_key_value(buf, 0xfc, key, value)?;
     }
 
-    // Unknown fields
-    for (key, value) in &output.unknown {
+    // Unknown fields (sorted by key for canonical ordering)
+    let mut unknown = output.unknown.clone();
+    unknown.sort_by(|a, b| a.0.cmp(&b.0));
+    for (key, value) in &unknown {
         buf.write_all(key)?;
         buf.write_all(value)?;
     }
@@ -543,6 +563,74 @@ mod tests {
 
         assert_eq!(rb_serialized.len(), our_serialized.len());
         assert_eq!(rb_serialized, our_serialized);
+    }
+
+    #[test]
+    fn test_psbt_with_witness_utxo_metadata() {
+        use bitcoin::absolute::LockTime as RustBitcoinLockTime;
+        use bitcoin::psbt::Psbt as RustBitcoinPsbt;
+        use bitcoin::transaction::{
+            OutPoint as RustBitcoinOutPoint, TxIn as RustBitcoinTxIn,
+            TxOut as RustBitcoinTxOut, Version as RustBitcoinVersion,
+        };
+        use bitcoin::Transaction as RustBitcoinTransaction;
+        use bitcoin::{Amount as RustBitcoinAmount, ScriptBuf as RustBitcoinScriptBuf, Witness as RustBitcoinWitness};
+
+        let script_bytes = hex::decode("76a914cb8a3018cf279311b148cb8d13728bd8cbe95bda88ac").unwrap();
+
+        let rb_tx = RustBitcoinTransaction {
+            version: RustBitcoinVersion::TWO,
+            lock_time: RustBitcoinLockTime::from_height(0).unwrap(),
+            input: vec![RustBitcoinTxIn {
+                previous_output: RustBitcoinOutPoint::null(),
+                script_sig: RustBitcoinScriptBuf::default(),
+                sequence: bitcoin::Sequence::MAX,
+                witness: RustBitcoinWitness::default(),
+            }],
+            output: vec![RustBitcoinTxOut {
+                value: RustBitcoinAmount::from_sat(499_990_000),
+                script_pubkey: RustBitcoinScriptBuf::from_bytes(script_bytes.clone()),
+            }],
+        };
+
+        let mut rb_psbt = RustBitcoinPsbt::from_unsigned_tx(rb_tx.clone()).unwrap();
+
+        rb_psbt.inputs[0].witness_utxo = Some(RustBitcoinTxOut {
+            value: RustBitcoinAmount::from_sat(500_000_000),
+            script_pubkey: RustBitcoinScriptBuf::from_bytes(script_bytes.clone()),
+        });
+        rb_psbt.inputs[0].sighash_type = Some(bitcoin::sighash::EcdsaSighashType::All.into());
+
+        let rb_serialized = rb_psbt.serialize();
+
+        let our_tx = TransactionBuilder::new::<BITCOIN>()
+            .version(Version::Two)
+            .inputs(vec![TxIn {
+                previous_output: OutPoint::null(),
+                script_sig: ScriptBuf::default(),
+                sequence: Sequence::MAX,
+                witness: Witness::default(),
+            }])
+            .outputs(vec![TxOut {
+                value: Amount::from_sat(499_990_000),
+                script_pubkey: ScriptBuf(script_bytes.clone()),
+            }])
+            .lock_time(LockTime::from_height(0).unwrap())
+            .build();
+
+        let mut our_psbt = our_tx.to_psbt();
+
+        our_psbt.update_input_with_witness_utxo(0, script_bytes, 500_000_000).unwrap();
+        our_psbt.update_input_with_sighash_type(0, 1).unwrap();
+
+        let our_serialized = our_psbt.serialize().unwrap();
+
+        println!("\n=== WITH WITNESS UTXO METADATA TEST ===");
+        println!("rust-bitcoin PSBT hex: {}", hex::encode(&rb_serialized));
+        println!("our PSBT hex:          {}", hex::encode(&our_serialized));
+
+        assert_eq!(rb_serialized.len(), our_serialized.len(), "PSBT with metadata lengths should match");
+        assert_eq!(rb_serialized, our_serialized, "PSBT with metadata should be byte-for-byte identical");
     }
 
     #[test]
