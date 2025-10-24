@@ -158,6 +158,14 @@ impl Psbt {
             .push((pubkey, derivation));
         Ok(())
     }
+
+    pub fn get_txid(&self) -> [u8; 32] {
+        self.unsigned_tx.txid()
+    }
+
+    pub fn get_txid_hex(&self) -> alloc::string::String {
+        self.unsigned_tx.txid_hex()
+    }
 }
 
 #[cfg(test)]

@@ -108,6 +108,32 @@ impl BitcoinTransaction {
         buffer
     }
 
+    fn encode_without_witness<W: Write + ?Sized>(&self, w: &mut W) -> Result<usize, super::encoding::io::Error> {
+        let mut len = 0;
+        len += self.version.encode(w)?;
+        len += self.input.encode(w)?;
+        len += self.output.encode(w)?;
+        len += self.lock_time.encode(w)?;
+        Ok(len)
+    }
+
+    pub fn txid(&self) -> [u8; 32] {
+        let mut buffer = Vec::new();
+        self.encode_without_witness(&mut buffer).expect("encoding failed");
+
+        let hash = sha256d(&buffer);
+        let mut txid = [0u8; 32];
+        txid.copy_from_slice(&hash);
+        txid
+    }
+
+    pub fn txid_hex(&self) -> alloc::string::String {
+        let txid = self.txid();
+        let mut reversed = txid;
+        reversed.reverse();
+        hex::encode(reversed)
+    }
+
     /// Create a PSBT (Partially Signed Bitcoin Transaction) from this unsigned transaction.
     ///
     /// This creates a minimal PSBT structure according to BIP-174 with the unsigned
@@ -795,6 +821,106 @@ mod tests {
 
         assert_eq!(tx.version, Version::Two);
         assert_eq!(tx.lock_time, LockTime::from_height(0).unwrap());
+    }
+
+    #[test]
+    fn test_txid_against_rust_bitcoin() {
+        let rb_tx = RustBitcoinTransaction {
+            version: RustBitcoinVersion::TWO,
+            lock_time: RustBitcoinLockTime::from_height(100000).unwrap(),
+            input: vec![RustBitcoinTxIn {
+                previous_output: OutPoint {
+                    txid: Txid::from_raw_hash(Hash::all_zeros()),
+                    vout: 0,
+                },
+                script_sig: ScriptBuf::default(),
+                sequence: RustBitcoinSequence::MAX,
+                witness: Witness::default(),
+            }],
+            output: vec![RustBitcoinTxOut {
+                value: Amount::from_sat(500_000_000),
+                script_pubkey: ScriptBuf::default(),
+            }],
+        };
+
+        let rb_txid = rb_tx.compute_txid();
+
+        let our_tx = OmniBitcoinTransaction {
+            version: Version::Two,
+            lock_time: LockTime::from_height(100000).unwrap(),
+            input: vec![TxIn {
+                previous_output: OmniOutPoint {
+                    txid: OmniTxid(OmniHash::all_zeros()),
+                    vout: 0,
+                },
+                script_sig: OmniScriptBuf::default(),
+                sequence: OmniSequence::MAX,
+                witness: OmniWitness::default(),
+            }],
+            output: vec![TxOut {
+                value: OmniAmount::from_sat(500_000_000),
+                script_pubkey: OmniScriptBuf::default(),
+            }],
+        };
+
+        let our_txid = our_tx.txid();
+        let our_txid_hex = our_tx.txid_hex();
+
+        println!("\n=== TXID COMPARISON ===");
+        println!("rust-bitcoin txid: {}", rb_txid);
+        println!("our txid hex:      {}", our_txid_hex);
+        println!("rust-bitcoin bytes: {:?}", rb_txid.as_byte_array());
+        println!("our txid bytes:     {:?}", our_txid);
+
+        assert_eq!(*rb_txid.as_byte_array(), our_txid, "TXIDs should match");
+        assert_eq!(rb_txid.to_string(), our_txid_hex, "TXID hex strings should match");
+    }
+
+    #[test]
+    fn test_txid_segwit_transaction() {
+        let script_bytes = hex::decode("76a914cb8a3018cf279311b148cb8d13728bd8cbe95bda88ac").unwrap();
+
+        let rb_tx = RustBitcoinTransaction {
+            version: RustBitcoinVersion::TWO,
+            lock_time: RustBitcoinLockTime::from_height(0).unwrap(),
+            input: vec![RustBitcoinTxIn {
+                previous_output: OutPoint::null(),
+                script_sig: ScriptBuf::default(),
+                sequence: RustBitcoinSequence::MAX,
+                witness: Witness::from_slice(&[vec![0x01, 0x02, 0x03]]),
+            }],
+            output: vec![RustBitcoinTxOut {
+                value: Amount::from_sat(499_990_000),
+                script_pubkey: ScriptBuf::from_bytes(script_bytes.clone()),
+            }],
+        };
+
+        let rb_txid = rb_tx.compute_txid();
+
+        let our_tx = OmniBitcoinTransaction {
+            version: Version::Two,
+            lock_time: LockTime::from_height(0).unwrap(),
+            input: vec![TxIn {
+                previous_output: OmniOutPoint::null(),
+                script_sig: OmniScriptBuf::default(),
+                sequence: OmniSequence::MAX,
+                witness: OmniWitness::from_slice(&[vec![0x01, 0x02, 0x03]]),
+            }],
+            output: vec![TxOut {
+                value: OmniAmount::from_sat(499_990_000),
+                script_pubkey: OmniScriptBuf(script_bytes),
+            }],
+        };
+
+        let our_txid = our_tx.txid();
+        let our_txid_hex = our_tx.txid_hex();
+
+        println!("\n=== SEGWIT TXID COMPARISON ===");
+        println!("rust-bitcoin txid: {}", rb_txid);
+        println!("our txid hex:      {}", our_txid_hex);
+
+        assert_eq!(*rb_txid.as_byte_array(), our_txid, "SegWit TXIDs should match (witness excluded)");
+        assert_eq!(rb_txid.to_string(), our_txid_hex, "SegWit TXID hex strings should match");
     }
 
     #[test]
