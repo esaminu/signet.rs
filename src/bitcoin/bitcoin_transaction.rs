@@ -119,42 +119,19 @@ impl BitcoinTransaction {
 
     pub fn txid(&self) -> [u8; 32] {
         let mut buffer = Vec::new();
-        self.encode_without_witness(&mut buffer).expect("encoding failed");
+        self.encode_without_witness(&mut buffer)
+            .expect("txid encoding should never fail");
 
         let hash = sha256d(&buffer);
-        let mut txid = [0u8; 32];
-        txid.copy_from_slice(&hash);
-        txid
+        hash.try_into().expect("sha256d always returns 32 bytes")
     }
 
     pub fn txid_hex(&self) -> alloc::string::String {
-        let txid = self.txid();
-        let mut reversed = txid;
-        reversed.reverse();
-        hex::encode(reversed)
+        let mut txid = self.txid();
+        txid.reverse();
+        hex::encode(txid)
     }
 
-    /// Create a PSBT (Partially Signed Bitcoin Transaction) from this unsigned transaction.
-    ///
-    /// This creates a minimal PSBT structure according to BIP-174 with the unsigned
-    /// transaction and empty metadata for each input and output.
-    ///
-    /// # Example
-    ///
-    /// ```rust
-    /// use signet_rs::bitcoin::{BitcoinTransaction, types::*};
-    /// use signet_rs::{TransactionBuilder, TxBuilder, BITCOIN};
-    ///
-    /// let tx = TransactionBuilder::new::<BITCOIN>()
-    ///     .version(Version::Two)
-    ///     .inputs(vec![/* ... */])
-    ///     .outputs(vec![/* ... */])
-    ///     .lock_time(LockTime::from_height(0).unwrap())
-    ///     .build();
-    ///
-    /// let psbt = tx.to_psbt();
-    /// let psbt_hex = psbt.to_hex().unwrap();
-    /// ```
     pub fn to_psbt(&self) -> crate::bitcoin::psbt::Psbt {
         crate::bitcoin::psbt::Psbt::from_unsigned_tx(self.clone())
     }
@@ -586,9 +563,8 @@ mod tests {
                 Amount::from_sat(0),
                 sighash_type,
             )
-            .unwrap(); // Handle the Result
+            .unwrap();
 
-        println!("serialized buffer {buffer:?}");
         // Omni implementation
         let omni_tx = OmniBitcoinTransaction {
             version: Version::Two,
@@ -614,7 +590,6 @@ mod tests {
             &OmniScriptBuf::default(),
             OmniAmount::from_sat(0).to_sat(),
         );
-        println!("serialized BTC Omni: {serialized:?}");
 
         assert_eq!(buffer.len(), serialized.len());
         assert_eq!(buffer, serialized);
@@ -651,7 +626,6 @@ mod tests {
         "#;
 
         let tx = OmniBitcoinTransaction::from_json(json).unwrap();
-        println!("tx: {tx:?}");
     }
 
     #[test]
@@ -685,7 +659,6 @@ mod tests {
         "#;
 
         let tx = OmniBitcoinTransaction::from_json(json).unwrap();
-        println!("tx: {tx:?}");
 
         assert_eq!(tx.version, Version::One);
         assert_eq!(tx.lock_time, LockTime::from_height(0).unwrap());
@@ -751,7 +724,6 @@ mod tests {
         "#;
 
         let tx = OmniBitcoinTransaction::from_json(json).unwrap();
-        println!("tx: {tx:?}");
 
         assert_eq!(tx.version, Version::Two);
         assert_eq!(tx.lock_time, LockTime::from_height(0).unwrap());
@@ -817,7 +789,6 @@ mod tests {
         "#;
 
         let tx = OmniBitcoinTransaction::from_json(json).unwrap();
-        println!("tx: {tx:?}");
 
         assert_eq!(tx.version, Version::Two);
         assert_eq!(tx.lock_time, LockTime::from_height(0).unwrap());
@@ -866,14 +837,8 @@ mod tests {
         let our_txid = our_tx.txid();
         let our_txid_hex = our_tx.txid_hex();
 
-        println!("\n=== TXID COMPARISON ===");
-        println!("rust-bitcoin txid: {}", rb_txid);
-        println!("our txid hex:      {}", our_txid_hex);
-        println!("rust-bitcoin bytes: {:?}", rb_txid.as_byte_array());
-        println!("our txid bytes:     {:?}", our_txid);
-
-        assert_eq!(*rb_txid.as_byte_array(), our_txid, "TXIDs should match");
-        assert_eq!(rb_txid.to_string(), our_txid_hex, "TXID hex strings should match");
+        assert_eq!(*rb_txid.as_byte_array(), our_txid);
+        assert_eq!(rb_txid.to_string(), our_txid_hex);
     }
 
     #[test]
@@ -915,12 +880,8 @@ mod tests {
         let our_txid = our_tx.txid();
         let our_txid_hex = our_tx.txid_hex();
 
-        println!("\n=== SEGWIT TXID COMPARISON ===");
-        println!("rust-bitcoin txid: {}", rb_txid);
-        println!("our txid hex:      {}", our_txid_hex);
-
-        assert_eq!(*rb_txid.as_byte_array(), our_txid, "SegWit TXIDs should match (witness excluded)");
-        assert_eq!(rb_txid.to_string(), our_txid_hex, "SegWit TXID hex strings should match");
+        assert_eq!(*rb_txid.as_byte_array(), our_txid);
+        assert_eq!(rb_txid.to_string(), our_txid_hex);
     }
 
     #[test]

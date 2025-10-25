@@ -122,25 +122,31 @@ impl Psbt {
         )?;
 
         // Serialize xpubs (sorted by key for canonical ordering)
-        let mut xpub = self.xpub.clone();
-        xpub.sort_by(|a, b| a.0.cmp(&b.0));
-        for (key, value) in &xpub {
-            serialize_key_value(buf, 0x01, key, value)?;
+        {
+            let mut xpub: Vec<_> = self.xpub.iter().collect();
+            xpub.sort_by_key(|&(k, _)| k);
+            for &(key, value) in &xpub {
+                serialize_key_value(buf, 0x01, key, value)?;
+            }
         }
 
         // Serialize proprietary fields (sorted by key for canonical ordering)
-        let mut proprietary = self.proprietary.clone();
-        proprietary.sort_by(|a, b| a.0.cmp(&b.0));
-        for (key, value) in &proprietary {
-            serialize_key_value(buf, 0xfc, key, value)?;
+        {
+            let mut proprietary: Vec<_> = self.proprietary.iter().collect();
+            proprietary.sort_by_key(|&(k, _)| k);
+            for &(key, value) in &proprietary {
+                serialize_key_value(buf, 0xfc, key, value)?;
+            }
         }
 
         // Serialize unknown fields (sorted by key for canonical ordering)
-        let mut unknown = self.unknown.clone();
-        unknown.sort_by(|a, b| a.0.cmp(&b.0));
-        for (key, value) in &unknown {
-            buf.write_all(key)?;
-            buf.write_all(value)?;
+        {
+            let mut unknown: Vec<_> = self.unknown.iter().collect();
+            unknown.sort_by_key(|&(k, _)| k);
+            for &(key, value) in &unknown {
+                buf.write_all(key)?;
+                buf.write_all(value)?;
+            }
         }
 
         // End of global map
@@ -164,10 +170,12 @@ fn serialize_input(input: &Input, buf: &mut Vec<u8>) -> Result<(), PsbtSerialize
     }
 
     // Partial signatures (sorted by key for canonical ordering)
-    let mut partial_sigs = input.partial_sigs.clone();
-    partial_sigs.sort_by(|a, b| a.0.cmp(&b.0));
-    for (key, value) in &partial_sigs {
-        serialize_key_value(buf, PSBT_IN_PARTIAL_SIG, key, value)?;
+    {
+        let mut partial_sigs: Vec<_> = input.partial_sigs.iter().collect();
+        partial_sigs.sort_by_key(|&(k, _)| k);
+        for &(key, value) in &partial_sigs {
+            serialize_key_value(buf, PSBT_IN_PARTIAL_SIG, key, value)?;
+        }
     }
 
     // Sighash type
@@ -186,10 +194,12 @@ fn serialize_input(input: &Input, buf: &mut Vec<u8>) -> Result<(), PsbtSerialize
     }
 
     // BIP32 derivation (sorted by key for canonical ordering)
-    let mut bip32_derivation = input.bip32_derivation.clone();
-    bip32_derivation.sort_by(|a, b| a.0.cmp(&b.0));
-    for (key, value) in &bip32_derivation {
-        serialize_key_value(buf, PSBT_IN_BIP32_DERIVATION, key, value)?;
+    {
+        let mut bip32_derivation: Vec<_> = input.bip32_derivation.iter().collect();
+        bip32_derivation.sort_by_key(|&(k, _)| k);
+        for &(key, value) in &bip32_derivation {
+            serialize_key_value(buf, PSBT_IN_BIP32_DERIVATION, key, value)?;
+        }
     }
 
     // Final scriptSig
@@ -209,18 +219,22 @@ fn serialize_input(input: &Input, buf: &mut Vec<u8>) -> Result<(), PsbtSerialize
     }
 
     // Proprietary fields (sorted by key for canonical ordering)
-    let mut proprietary = input.proprietary.clone();
-    proprietary.sort_by(|a, b| a.0.cmp(&b.0));
-    for (key, value) in &proprietary {
-        serialize_key_value(buf, 0xfc, key, value)?;
+    {
+        let mut proprietary: Vec<_> = input.proprietary.iter().collect();
+        proprietary.sort_by_key(|&(k, _)| k);
+        for &(key, value) in &proprietary {
+            serialize_key_value(buf, 0xfc, key, value)?;
+        }
     }
 
     // Unknown fields (sorted by key for canonical ordering)
-    let mut unknown = input.unknown.clone();
-    unknown.sort_by(|a, b| a.0.cmp(&b.0));
-    for (key, value) in &unknown {
-        buf.write_all(key)?;
-        buf.write_all(value)?;
+    {
+        let mut unknown: Vec<_> = input.unknown.iter().collect();
+        unknown.sort_by_key(|&(k, _)| k);
+        for &(key, value) in &unknown {
+            buf.write_all(key)?;
+            buf.write_all(value)?;
+        }
     }
 
     // End of input map
@@ -241,25 +255,31 @@ fn serialize_output(output: &Output, buf: &mut Vec<u8>) -> Result<(), PsbtSerial
     }
 
     // BIP32 derivation (sorted by key for canonical ordering)
-    let mut bip32_derivation = output.bip32_derivation.clone();
-    bip32_derivation.sort_by(|a, b| a.0.cmp(&b.0));
-    for (key, value) in &bip32_derivation {
-        serialize_key_value(buf, PSBT_OUT_BIP32_DERIVATION, key, value)?;
+    {
+        let mut bip32_derivation: Vec<_> = output.bip32_derivation.iter().collect();
+        bip32_derivation.sort_by_key(|&(k, _)| k);
+        for &(key, value) in &bip32_derivation {
+            serialize_key_value(buf, PSBT_OUT_BIP32_DERIVATION, key, value)?;
+        }
     }
 
     // Proprietary fields (sorted by key for canonical ordering)
-    let mut proprietary = output.proprietary.clone();
-    proprietary.sort_by(|a, b| a.0.cmp(&b.0));
-    for (key, value) in &proprietary {
-        serialize_key_value(buf, 0xfc, key, value)?;
+    {
+        let mut proprietary: Vec<_> = output.proprietary.iter().collect();
+        proprietary.sort_by_key(|&(k, _)| k);
+        for &(key, value) in &proprietary {
+            serialize_key_value(buf, 0xfc, key, value)?;
+        }
     }
 
     // Unknown fields (sorted by key for canonical ordering)
-    let mut unknown = output.unknown.clone();
-    unknown.sort_by(|a, b| a.0.cmp(&b.0));
-    for (key, value) in &unknown {
-        buf.write_all(key)?;
-        buf.write_all(value)?;
+    {
+        let mut unknown: Vec<_> = output.unknown.iter().collect();
+        unknown.sort_by_key(|&(k, _)| k);
+        for &(key, value) in &unknown {
+            buf.write_all(key)?;
+            buf.write_all(value)?;
+        }
     }
 
     // End of output map
@@ -410,23 +430,8 @@ mod tests {
         let our_psbt = our_tx.to_psbt();
         let our_serialized = our_psbt.serialize().unwrap();
 
-        // Debug output
-        println!("\n=== SIMPLE TRANSACTION TEST ===");
-        println!("rust-bitcoin PSBT hex: {}", hex::encode(&rb_serialized));
-        println!("our PSBT hex:          {}", hex::encode(&our_serialized));
-        println!("rust-bitcoin length: {}", rb_serialized.len());
-        println!("our length:          {}", our_serialized.len());
-
-        // Compare serialized PSBTs - should be identical
-        assert_eq!(
-            rb_serialized.len(),
-            our_serialized.len(),
-            "PSBT lengths should match"
-        );
-        assert_eq!(
-            rb_serialized, our_serialized,
-            "PSBTs should be byte-for-byte identical"
-        );
+        assert_eq!(rb_serialized.len(), our_serialized.len());
+        assert_eq!(rb_serialized, our_serialized);
     }
 
     #[test]
@@ -490,10 +495,6 @@ mod tests {
         let our_psbt = our_tx.to_psbt();
         let our_serialized = our_psbt.serialize().unwrap();
 
-        println!("\n=== MULTIPLE OUTPUTS TEST ===");
-        println!("rust-bitcoin PSBT hex: {}", hex::encode(&rb_serialized));
-        println!("our PSBT hex:          {}", hex::encode(&our_serialized));
-
         assert_eq!(rb_serialized.len(), our_serialized.len());
         assert_eq!(rb_serialized, our_serialized);
     }
@@ -556,10 +557,6 @@ mod tests {
 
         let our_psbt = our_tx.to_psbt();
         let our_serialized = our_psbt.serialize().unwrap();
-
-        println!("\n=== WITH SCRIPTS TEST ===");
-        println!("rust-bitcoin PSBT hex: {}", hex::encode(&rb_serialized));
-        println!("our PSBT hex:          {}", hex::encode(&our_serialized));
 
         assert_eq!(rb_serialized.len(), our_serialized.len());
         assert_eq!(rb_serialized, our_serialized);
@@ -625,12 +622,8 @@ mod tests {
 
         let our_serialized = our_psbt.serialize().unwrap();
 
-        println!("\n=== WITH WITNESS UTXO METADATA TEST ===");
-        println!("rust-bitcoin PSBT hex: {}", hex::encode(&rb_serialized));
-        println!("our PSBT hex:          {}", hex::encode(&our_serialized));
-
-        assert_eq!(rb_serialized.len(), our_serialized.len(), "PSBT with metadata lengths should match");
-        assert_eq!(rb_serialized, our_serialized, "PSBT with metadata should be byte-for-byte identical");
+        assert_eq!(rb_serialized.len(), our_serialized.len());
+        assert_eq!(rb_serialized, our_serialized);
     }
 
     #[test]
@@ -697,10 +690,6 @@ mod tests {
 
         let our_psbt = our_tx.to_psbt();
         let our_serialized = our_psbt.serialize().unwrap();
-
-        println!("\n=== MULTIPLE INPUTS TEST ===");
-        println!("rust-bitcoin PSBT hex: {}", hex::encode(&rb_serialized));
-        println!("our PSBT hex:          {}", hex::encode(&our_serialized));
 
         assert_eq!(rb_serialized.len(), our_serialized.len());
         assert_eq!(rb_serialized, our_serialized);
