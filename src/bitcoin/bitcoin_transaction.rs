@@ -13,7 +13,8 @@ use super::{
         Decodable, Encodable, ToU64,
     },
     types::{
-        EcdsaSighashType, LockTime, ScriptBuf, TransactionType, TxIn, TxOut, Version, Witness,
+        EcdsaSighashType, Hash, LockTime, ScriptBuf, TransactionType, Txid, TxIn, TxOut, Version,
+        Witness,
     },
 };
 
@@ -117,19 +118,13 @@ impl BitcoinTransaction {
         Ok(len)
     }
 
-    pub fn txid(&self) -> [u8; 32] {
+    pub fn compute_txid(&self) -> Txid {
         let mut buffer = Vec::new();
         self.encode_without_witness(&mut buffer)
             .expect("txid encoding should never fail");
 
         let hash = sha256d(&buffer);
-        hash.try_into().expect("sha256d always returns 32 bytes")
-    }
-
-    pub fn txid_hex(&self) -> alloc::string::String {
-        let mut txid = self.txid();
-        txid.reverse();
-        hex::encode(txid)
+        Txid(Hash(hash.try_into().expect("sha256d always returns 32 bytes")))
     }
 
     pub fn to_psbt(&self) -> crate::bitcoin::psbt::Psbt {
@@ -625,7 +620,7 @@ mod tests {
         }
         "#;
 
-        let tx = OmniBitcoinTransaction::from_json(json).unwrap();
+        let _tx = OmniBitcoinTransaction::from_json(json).unwrap();
     }
 
     #[test]
@@ -834,11 +829,10 @@ mod tests {
             }],
         };
 
-        let our_txid = our_tx.txid();
-        let our_txid_hex = our_tx.txid_hex();
+        let our_txid = our_tx.compute_txid();
 
-        assert_eq!(*rb_txid.as_byte_array(), our_txid);
-        assert_eq!(rb_txid.to_string(), our_txid_hex);
+        assert_eq!(*rb_txid.as_byte_array(), our_txid.as_byte_array());
+        assert_eq!(rb_txid.to_string(), our_txid.to_string());
     }
 
     #[test]
@@ -877,11 +871,10 @@ mod tests {
             }],
         };
 
-        let our_txid = our_tx.txid();
-        let our_txid_hex = our_tx.txid_hex();
+        let our_txid = our_tx.compute_txid();
 
-        assert_eq!(*rb_txid.as_byte_array(), our_txid);
-        assert_eq!(rb_txid.to_string(), our_txid_hex);
+        assert_eq!(*rb_txid.as_byte_array(), our_txid.as_byte_array());
+        assert_eq!(rb_txid.to_string(), our_txid.to_string());
     }
 
     #[test]

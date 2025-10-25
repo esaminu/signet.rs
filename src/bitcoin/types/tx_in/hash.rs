@@ -67,6 +67,7 @@ use hex::encode;
 
 impl fmt::Display for Hash {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}", encode(self.0))
+        let reversed: Vec<u8> = self.0.iter().rev().cloned().collect();
+        write!(f, "{}", encode(reversed))
     }
 }
