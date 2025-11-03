@@ -28,7 +28,7 @@ std = ["schemars"]  # JsonSchema requires std
 [dependencies]
 rlp = { version = "0.6.1", default-features = false }
 hex = { version = "0.4.3", default-features = false, features = ["alloc"] }
-borsh = { version = "1.0.0", default-features = false, features = ["derive"], optional = true }
+borsh = { version = "1.5.7", default-features = false, features = ["derive"], optional = true }
 serde-big-array = { version = "0.5.1", default-features = false, optional = true }
 bs58 = { version = "0.5.1", default-features = false, features = ["alloc"], optional = true }
 serde = { version = "1.0", default-features = false, features = ["derive", "alloc"] }
